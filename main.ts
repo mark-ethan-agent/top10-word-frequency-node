@@ -18,7 +18,7 @@ let used: number[] = [];
 
 function grow() {
   const oldHashes = hashes, oldCnts = cnts, oldWords = words, oldUsed = used;
-  cap <<= 1;
+  cap <<= 2;
   mask = cap - 1;
   hashes = new Int32Array(cap);
   cnts = new Int32Array(cap);
@@ -67,20 +67,26 @@ while (i < n) {
   }
 }
 
-function cmp(a: [string, number], b: [string, number]): number {
-  return b[1] - a[1] || (a[0] < b[0] ? -1 : 1);
-}
-let top: [string, number][] = [];
-for (const idx of used) {
-  const e: [string, number] = [words[idx], cnts[idx]];
-  if (top.length < 10) {
-    top.push(e);
-    if (top.length === 10) top.sort(cmp);
-  } else if (cmp(e, top[9]) < 0) {
-    top[9] = e;
-    top.sort(cmp);
+// Top 10 by count desc, then word asc, skipping candidates that cannot
+// enter without comparing their word.
+const tw = [], tc = [];
+for (let u = 0; u < used.length; u++) {
+  const idx = used[u], c = cnts[idx];
+  if (tc.length === 10 && c < tc[9]) continue;
+  const w = words[idx];
+  if (tc.length === 10 && c === tc[9] && w.charCodeAt(0) > tw[9].charCodeAt(0)) continue;
+  if (tc.length === 10) {
+    if (c === tc[9] && w > tw[9]) continue;
+    let p = 9;
+    while (p > 0 && (tc[p - 1] < c || (tc[p - 1] === c && tw[p - 1] > w))) { tc[p] = tc[p - 1]; tw[p] = tw[p - 1]; p--; }
+    tc[p] = c; tw[p] = w;
+  } else {
+    let p = tc.length;
+    while (p > 0 && (tc[p - 1] < c || (tc[p - 1] === c && tw[p - 1] > w))) { tc[p] = tc[p - 1]; tw[p] = tw[p - 1]; p--; }
+    tc[p] = c; tw[p] = w;
   }
 }
-top.sort(cmp);
+let out = '';
+for (let j = 0; j < tw.length; j++) out += tw[j] + ' ' + tc[j] + '\n';
 mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, fn.slice(0, -2) + 'out'), top.map(([w, c]) => `${w} ${c}`).join('\n') + (top.length ? '\n' : ''));
+writeFileSync(join(outDir, fn.slice(0, -2) + 'out'), out);
